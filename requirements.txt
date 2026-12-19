@@ -1,0 +1,6 @@
+flask
+apscheduler
+requests
+treelib
+natsort
+qrcode[pil]

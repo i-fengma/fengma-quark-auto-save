@@ -1,0 +1,19 @@
+NOTICE — Attribution for this AGPL-3.0 fork
+==========================================
+
+This software is a modified fork of:
+
+  Project : quark-auto-save
+  Author  : Cp0204
+  Upstream: https://github.com/Cp0204/quark-auto-save
+  License : GNU Affero General Public License v3.0 (AGPL-3.0)
+
+Copyright (C) of the original work belongs to the upstream authors and
+contributors. This fork retains the AGPL-3.0 license text in LICENSE.
+
+Modifications in this fork are documented in README.md under
+「本 Fork 改动」. Source for the modified version must be offered to
+users under AGPL-3.0 when the software is conveyed or offered as a
+network service.
+
+This fork is NOT an official release of Cp0204/quark-auto-save.

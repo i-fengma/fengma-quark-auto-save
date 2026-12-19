@@ -1,0 +1,26 @@
+quark_config_debug.json
+aria2_pending.json
+__pycache__/
+*.pyc
+/config/
+/media/
+.vscode/
+.env
+*.pem
+*.key
+config/quark_config.json
+# secrets / local runtime
+.env.*
+*.pfx
+credentials*
+.credentials
+
+# local data
+# python / ide
+*.py[cod]
+.Python
+.venv/
+venv/
+.idea/
+.DS_Store
+*.log

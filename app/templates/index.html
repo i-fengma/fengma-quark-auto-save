@@ -1,0 +1,2098 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>夸克自动转存 · 魔改版</title>
+  <!-- CSS -->
+  <link rel="stylesheet" href="./static/css/bootstrap.min.css">
+  <link rel="stylesheet" href="./static/css/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="./static/css/dashboard.css">
+  <!-- Bootstrap JS -->
+  <script src="./static/js/jquery-3.5.1.slim.min.js"></script>
+  <script src="./static/js/bootstrap.bundle.min.js"></script>
+  <!-- Vue.js -->
+  <script src="./static/js/vue@2.js"></script>
+  <script src="./static/js/axios.min.js"></script>
+  <script src="./static/js/v-jsoneditor.min.js"></script>
+</head>
+
+<body>
+  <div id="app">
+
+    <nav class="navbar navbar-dark sticky-top bg-dark flex-md-nowrap p-0">
+      <a class="navbar-brand col-md-3 col-lg-2 mr-0 px-3" href="#" title="基于 Cp0204/quark-auto-save 的 AGPL Fork">
+        <i class="bi bi-clouds"></i> 夸克自动转存
+        <span class="badge badge-warning ml-1" style="font-size:0.65rem;vertical-align:middle;">魔改版</span>
+      </a>
+      <button class="navbar-toggler position-absolute d-md-none collapsed" type="button" data-toggle="collapse" data-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+    </nav>
+
+    <div class="container-fluid">
+      <nav id="sidebarMenu" class="col-md-3 col-lg-2 d-md-block bg-light sidebar collapse">
+        <div class="sidebar-sticky pt-3">
+          <ul class="nav flex-column">
+            <li class="nav-item">
+              <a class="nav-link" href="#" :class="{active: activeTab === 'config'}" @click="changeTab('config')">
+                <i class="bi bi-gear-fill"></i> 系统配置
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#" :class="{active: activeTab === 'tasklist'}" @click="changeTab('tasklist')">
+                <i class="bi bi-list-task"></i> 任务列表
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#" :class="{active: activeTab === 'aria2'}" @click="changeTab('aria2')">
+                <i class="bi bi-cloud-download"></i> Aria2 下载
+              </a>
+            </li>
+            <h6 class="sidebar-heading px-3 mt-4 mb-1 text-muted">dashboard</h6>
+            <li class="nav-item">
+              <a class="nav-link" href="/logout">
+                <i class="bi bi-box-arrow-right"></i></i> 退出
+              </a>
+            </li>
+          </ul>
+          <div class="nav-bottom text-center">
+            <p class="position-relative" hidden>
+              <b class="text-success"><i class="bi bi-record-circle mr-1"></i>视频教程</b>
+              <span class="position-absolute qrcode-tutorial">
+                使用夸克扫码查看<br>
+                <img src="./static/img/qrcode_tutorial.png">
+              </span>
+            </p>
+            <p class="mb-1"><span class="badge badge-warning">魔改版 Fork</span></p>
+            <p class="small text-muted mb-2 px-2">非官方 · AGPL-3.0</p>
+            <p><a target="_blank" href="https://github.com/i-fengma/fengma-quark-auto-save"><i class="bi bi-github mr-1"></i>本 Fork 仓库</a></p>
+            <p><a target="_blank" href="https://github.com/Cp0204/quark-auto-save"><i class="bi bi-box-arrow-up-right mr-1"></i>上游官方</a></p>
+            <p><a target="_blank" href="https://github.com/Cp0204/quark-auto-save/wiki"><i class="bi bi-book mr-1"></i>上游 Wiki</a></p>
+            <p><a href="./static/js/qas.addtask.user.js"><i class="bi bi-cloud-plus-fill mr-1"></i>推送任务油猴脚本</a></p>
+            <p><span v-html="versionTips"></span></p>
+          </div>
+        </div>
+      </nav>
+
+      <main class="col-md-9 col-lg-10 ml-sm-auto">
+        <form @submit.prevent="saveConfig" @keydown.enter.prevent>
+
+          <div v-if="activeTab === 'config'">
+            <div class="row title">
+              <div class="col-md-6">
+                <h2><i class="bi bi-cookie"></i> Cookie</h2>
+              </div>
+              <div class="col-md-6 text-md-right">
+                <div class="btn-group btn-group-sm mb-1" role="group">
+                  <button type="button" class="btn btn-success" title="夸克 App 扫码一键获取" @click="openCookieQrModal()"><i class="bi bi-phone"></i> 扫码获取</button>
+                  <button type="button" class="btn btn-outline-primary" title="从剪贴板粘贴并识别" @click="pasteCookieFromClipboard()"><i class="bi bi-clipboard"></i> 粘贴</button>
+                  <button type="button" class="btn btn-outline-secondary" title="增加 Cookie 行" @click="addCookie()">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="alert alert-light border small mb-2">
+              <b>快速获取推荐：</b>点「扫码获取」→ 夸克 App 扫码 → 自动填入。<br>
+              备选：打开 <a target="_blank" href="https://pan.quark.cn/">pan.quark.cn</a> 登录后 F12 → Application → Cookies 复制；或点「粘贴」直接识别剪贴板。<br>
+              说明：仅第一个账号执行转存；多个账号仅签到。签到需附带移动端 <code>kps/sign/vcode</code>（见
+              <a href="https://github.com/Cp0204/quark-auto-save/wiki/使用技巧集锦#每日签到领空间" target="_blank">Wiki</a>）。
+            </div>
+            <div v-for="(value, index) in formData.cookie" :key="index" class="mb-2">
+              <div class="input-group">
+                <div class="input-group-prepend">
+                  <span class="input-group-text">#{{ index + 1 }}</span>
+                </div>
+                <input type="text" v-model="formData.cookie[index]" class="form-control" :placeholder="index===0 ? '转存账号 Cookie（推荐扫码获取）' : '签到账号 Cookie（可选）'">
+                <div class="input-group-append">
+                  <button type="button" class="btn btn-outline-info" title="校验是否有效" @click="validateCookieAt(index)" :disabled="cookieUi.validating===index"><i class="bi bi-shield-check"></i></button>
+                  <button type="button" class="btn btn-outline-danger" @click="removeCookie(index)">-</button>
+                </div>
+              </div>
+              <small class="text-success ml-1" v-if="cookieUi.info[index]">✓ {{ cookieUi.info[index] }}</small>
+            </div>
+
+            <div class="row title">
+              <div class="col">
+                <h2 style="display: inline-block;"><i class="bi bi-clock"></i> 定时规则</h2>
+                <span class="badge badge-pill badge-light">
+                  <a target="_blank" href="https://tool.lu/crontab/" title="CRON时间计算器">?</a>
+                </span>
+              </div>
+            </div>
+            <div class="input-group mb-2">
+              <div class="input-group-prepend">
+                <span class="input-group-text">Crontab</span>
+              </div>
+              <input type="text" v-model="formData.crontab" class="form-control" placeholder="必填">
+            </div>
+
+            <div class="row title" title="通知推送，支持多个渠道，见Wiki">
+              <div class="col-8">
+                <h2 style="display: inline-block;"><i class="bi bi-bell"></i> 通知</h2>
+                <span class="badge badge-pill badge-light">
+                  <a href="https://github.com/Cp0204/quark-auto-save/wiki/通知推送服务配置" target="_blank">?</a>
+                </span>
+              </div>
+              <div class="col-4 text-right">
+                <button type="button" class="btn btn-success" title="通知推送测试" @click="testPush()"><i class="bi bi-lightning"></i></button>
+                <button type="button" class="btn btn-outline-primary" @click="addPush()">+</button>
+              </div>
+            </div>
+            <div class="border rounded p-3 mb-3 bg-light">
+              <div class="mb-2 text-muted small">事件开关（需先配置下方推送渠道）</div>
+              <div class="form-check mb-2" v-for="opt in notifyToggleOptions" :key="opt.key">
+                <input class="form-check-input" type="checkbox" :id="'notify_'+opt.key"
+                  :checked="isNotifyToggleOn(opt.key)"
+                  @change="setNotifyToggle(opt.key, $event.target.checked)">
+                <label class="form-check-label" :for="'notify_'+opt.key">
+                  {{ opt.label }}
+                  <span class="text-muted small">— {{ opt.desc }}</span>
+                </label>
+              </div>
+            </div>
+            <div v-for="(value, key) in pushChannelConfig" :key="key" class="input-group mb-2">
+              <div class="input-group-prepend">
+                <span class="input-group-text">{{ key }}</span>
+              </div>
+              <div class="input-group-prepend" v-if="(key == 'DEER_KEY' || key == 'PUSH_KEY')">
+                <a type="button" class="btn btn-warning" target="_blank" href="https://sct.ftqq.com/r/13249" title="Server酱推荐计划"><i class="bi bi-award"></i></a>
+              </div>
+              <input type="text" v-model="formData.push_config[key]" class="form-control">
+              <div class="input-group-append">
+                <button type="button" class="btn btn-outline-danger" @click="removePush(key)">-</button>
+              </div>
+            </div>
+
+            <div class="row title" v-if="Object.keys(getAvailablePlugins(formData.plugins)).length" title="各插件全局配置；展开后可见黄色说明与字段填写提示">
+              <div class="col">
+                <h2 style="display: inline-block;"><i class="bi bi-plug"></i> 插件</h2>
+                <small class="text-muted ml-2">展开填写；黄框=作用说明，字段下=怎么填</small>
+              </div>
+            </div>
+            <div v-for="(plugin, pluginName) in getAvailablePlugins(formData.plugins)" :key="pluginName">
+              <div class="form-group row mb-0" style="display:flex; align-items:center;">
+                <div data-toggle="collapse" :data-target="'#collapse_'+pluginName" aria-expanded="false" :aria-controls="'collapse_'+pluginName">
+                  <div class="btn btn-block text-left">
+                    <i class="bi bi-caret-right-fill"></i>
+                    <span>{{ pluginTitle(pluginName) }}</span>
+                    <code class="small text-muted ml-1">{{ pluginName }}</code>
+                  </div>
+                </div>
+              </div>
+              <div class="collapse ml-3 mt-2" :id="'collapse_'+pluginName">
+                <template v-for="(value, key) in plugin" :key="key">
+                  <div v-if="key.startsWith('tips_')">
+                    <div class="alert alert-warning py-2 small" role="alert" style="white-space:pre-wrap;">{{ value }}</div>
+                  </div>
+                  <div v-else-if="typeof value === 'boolean'" class="form-group row mb-2">
+                    <label class="col-sm-3 col-form-label" :title="key">{{ pluginFieldLabel(pluginName, key) }}</label>
+                    <div class="col-sm-9">
+                      <div class="d-flex align-items-center">
+                        <input type="checkbox" class="form-check-input ml-0 mt-0" v-model="formData.plugins[pluginName][key]">
+                        <code class="small text-muted ml-3">{{ key }}</code>
+                      </div>
+                      <small class="form-text text-muted mt-0" v-if="pluginFieldHint(pluginName, key)">{{ pluginFieldHint(pluginName, key) }}</small>
+                    </div>
+                  </div>
+                  <div v-else class="form-group row mb-2">
+                    <label class="col-sm-3 col-form-label" :title="key">{{ pluginFieldLabel(pluginName, key) }}</label>
+                    <div class="col-sm-9">
+                      <input :type="key.includes('password') || key.includes('token') || key.includes('secret') || key.includes('cookie') ? 'password' : 'text'"
+                        v-model="formData.plugins[pluginName][key]" class="form-control"
+                        :placeholder="pluginFieldPlaceholder(pluginName, key)">
+                      <small class="form-text text-muted">
+                        <code class="mr-1">{{ key }}</code>
+                        <span v-if="pluginFieldHint(pluginName, key)">{{ pluginFieldHint(pluginName, key) }}</span>
+                      </small>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <div class="row title" title="预定义的正则匹配规则，在任务列表中可直接点击使用">
+              <div class="col-10">
+                <h2 style="display: inline-block;"><i class="bi bi-magic"></i> 魔法匹配</h2>
+                <span class="badge badge-pill badge-light">
+                  <a href="https://github.com/Cp0204/quark-auto-save/wiki/正则处理教程#21-魔法匹配" target="_blank">?</a>
+                </span>
+              </div>
+              <div class="col-2 text-right">
+                <button type="button" class="btn btn-outline-primary" @click="addMagicRegex()">+</button>
+              </div>
+            </div>
+            <div v-for="(value, key) in formData.magic_regex" :key="key" class="form-group mb-2">
+              <div class="input-group">
+                <div class="input-group-prepend">
+                  <span class="input-group-text">魔法名</span>
+                </div>
+                <input type="text" :data-oldkey="key" v-model="key" class="form-control" @change="updateMagicRegexKey($event.target.dataset.oldkey, $event.target.value)" placeholder="自定义名称">
+                <div class="input-group-prepend">
+                  <span class="input-group-text">正则处理</span>
+                </div>
+                <input type="text" v-model="value.pattern" class="form-control" placeholder="匹配表达式">
+                <input type="text" v-model="value.replace" class="form-control" placeholder="替换表达式">
+                <div class="input-group-append">
+                  <button type="button" class="btn btn-outline-danger" @click="removeMagicRegex(key)">-</button>
+                </div>
+              </div>
+            </div>
+
+
+            <div class="row title" title="API接口，用以第三方添加任务等操作，见Wiki">
+              <div class="col-10">
+                <h2 style="display: inline-block;"><i class="bi bi-link-45deg"></i> API</h2>
+                <span class="badge badge-pill badge-light">
+                  <a href="https://github.com/Cp0204/quark-auto-save/wiki/API接口" target="_blank">?</a>
+                </span>
+              </div>
+            </div>
+            <div class="input-group">
+              <div class="input-group-prepend">
+                <span class="input-group-text">Token</span>
+              </div>
+              <input type="text" v-model="formData.api_token" class="form-control" style="background-color:white;" disabled>
+            </div>
+
+            <div class="row title" title="资源搜索服务配置，用于任务名称智能搜索">
+              <div class="col-10">
+                <h2 style="display: inline-block;"><i class="bi bi-search"></i> 资源搜索</h2>
+              </div>
+            </div>
+            <div class="form-group row mb-0" style="display:flex; align-items:center;">
+              <div data-toggle="collapse" data-target="#collapse_cloudsaver" aria-expanded="true" aria-controls="collapse_cloudsaver">
+                <div class="btn btn-block text-left">
+                  <i class="bi bi-caret-right-fill"></i> CloudSaver
+                  <span class="badge badge-pill badge-light">
+                    <a href="https://github.com/Cp0204/quark-auto-save/wiki/CloudSaver搜索源" target="_blank">?</a>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="collapse show ml-3" id="collapse_cloudsaver">
+              <div class="form-group row">
+                <label class="col-sm-2 col-form-label">启用</label>
+                <div class="col-sm-10 d-flex align-items-center">
+                  <input type="checkbox" v-model="formData.source.cloudsaver.enable" placeholder="是否启用CloudSaver搜索，默认启用">
+                </div>
+              </div>
+              <div class="form-group row">
+                <label class="col-sm-2 col-form-label">服务器</label>
+                <div class="col-sm-10">
+                  <input type="text" v-model="formData.source.cloudsaver.server" class="form-control" placeholder="资源搜索服务器地址，如 http://172.17.0.1:8008">
+                </div>
+              </div>
+              <div class="form-group row">
+                <label class="col-sm-2 col-form-label">用户名</label>
+                <div class="col-sm-10">
+                  <input type="text" v-model="formData.source.cloudsaver.username" class="form-control" placeholder="用户名">
+                </div>
+              </div>
+              <div class="form-group row">
+                <label class="col-sm-2 col-form-label">密码</label>
+                <div class="col-sm-10">
+                  <input type="password" v-model="formData.source.cloudsaver.password" class="form-control" placeholder="密码">
+                </div>
+              </div>
+            </div>
+            <div class="form-group row mb-0" style="display:flex; align-items:center;">
+              <div data-toggle="collapse" data-target="#collapse_pansou" aria-expanded="true" aria-controls="collapse_pansou">
+                <div class="btn btn-block text-left">
+                  <i class="bi bi-caret-right-fill"></i> PanSou
+                  <span class="badge badge-pill badge-light">
+                    <a href="https://github.com/fish2018/pansou" target="_blank">?</a>
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="collapse show ml-3" id="collapse_pansou">
+              <div class="form-group row">
+                <label class="col-sm-2 col-form-label">启用</label>
+                <div class="col-sm-10 d-flex align-items-center">
+                  <input type="checkbox" v-model="formData.source.pansou.enable" placeholder="是否启用PanSou搜索，默认启用">
+                </div>
+              </div>
+              <div class="form-group row">
+                <label class="col-sm-2 col-form-label">服务器</label>
+                <div class="col-sm-10">
+                  <input type="text" v-model="formData.source.pansou.server" class="form-control" placeholder="资源搜索服务器地址，如 https://so.252035.xyz">
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <div v-if="activeTab === 'tasklist'">
+            <div class="row title">
+              <div class="col">
+                <h2>任务列表</h2>
+              </div>
+            </div>
+            <hr>
+            <div class="row">
+              <div class="col-lg-6 col-md-12">
+                <div class="row">
+                  <label class="col-form-label col-md-3">名称筛选</label>
+                  <div class="input-group col-md-9">
+                    <input type="text" class="form-control" v-model="taskNameFilter" placeholder="名称 筛选/搜索">
+                    <div class="input-group-append">
+                      <button type="button" class="btn btn-outline-secondary" @click="clearData('taskNameFilter')"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-6 col-md-12">
+                <div class="row">
+                  <label class="col-form-label col-md-3">路径筛选</label>
+                  <div class="input-group col-md-9">
+                    <select class="form-control" v-model="taskDirSelected">
+                      <option v-for="(dir, index) in taskDirs" :value="dir">{{ dir }}</option>
+                    </select>
+                    <div class="input-group-append">
+                      <button type="button" class="btn btn-outline-secondary" @click="clearData('taskDirSelected')"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div v-for="(task, index) in formData.tasklist" :key="index" class="task mb-3">
+              <template v-if="(taskDirSelected == '' || getParentDirectory(task.savepath) == taskDirSelected) && task.taskname.includes(taskNameFilter)">
+                <hr>
+                <div class="form-group row" style="align-items:center">
+                  <div class="col pl-0" data-toggle="collapse" :data-target="'#collapse_'+index" aria-expanded="true" :aria-controls="'collapse_'+index">
+                    <div class="btn btn-block text-left">
+                      <i class="bi bi-caret-right-fill"></i> #<span>{{ index+1 }}: {{ task.taskname }}</span>
+                    </div>
+                  </div>
+                  <div class="col-auto">
+                    <button type="button" class="btn btn-outline-primary btn-sm" @click="copyTaskToClipboard(index)" title="复制任务参数到粘贴板"><i class=" bi bi-clipboard-check-fill"></i></button>
+                    <button class="btn btn-warning btn-sm" v-if="task.shareurl_ban" :title="task.shareurl_ban" disabled><i class="bi bi-exclamation-triangle-fill"></i></button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" @click="runScriptNow(index)" title="运行此任务" v-else><i class="bi bi-play-fill"></i></button>
+                    <button type="button" class="btn btn-outline-danger btn-sm" @click="removeTask(index)" title="删除此任务"><i class="bi bi-trash3-fill"></i></button>
+                  </div>
+                </div>
+                <div class="collapse ml-3" :id="'collapse_'+index">
+                  <div class="alert alert-warning" role="alert" v-if="task.shareurl_ban">{{ task.shareurl_ban }}</div>
+                  <div class="form-group row">
+                    <label class="col-sm-2 col-form-label">任务名称</label>
+                    <div class="col-sm-10">
+                      <div class="input-group">
+                        <input type="text" name="taskname[]" class="form-control" v-model="task.taskname" placeholder="必填" @focus="smart_param.showSuggestions=true;focusTaskname(index, task)" @input="changeTaskname(index, task)">
+                        <div class="dropdown-menu show task-suggestions" v-if="smart_param.showSuggestions && smart_param.taskSuggestions.success && smart_param.index === index">
+                          <div class="dropdown-item text-muted text-center" style="font-size:12px;">
+                            <span v-if="smart_param.isVerifying" class="mr-1"><i class="spinner-border spinner-border-sm" role="status"></i> 正在检查链接有效性...</span>
+                            <span v-else>{{ smart_param.taskSuggestions.message ? smart_param.taskSuggestions.message : smart_param.taskSuggestions.data.length ? `以下资源来自网络搜索，请自行辨识，如有侵权请联系资源方` : "未搜索到资源" }}</span>
+                          </div>
+                          <div v-for="(suggestion, sIndex) in smart_param.taskSuggestions.data" :key="suggestion.shareurl" class="dropdown-item cursor-pointer" @click.prevent="selectSuggestion(index, suggestion)" style="font-size: 12px;" :title="suggestion.content">
+                            <span>{{ suggestion.verify === true ? '✅' : suggestion.verify === false ? '❌' : '❔' }}</span> {{ suggestion.taskname }}
+                            <small class="text-muted">
+                              <a :href="suggestion.shareurl" target="_blank" @click.stop>{{ suggestion.shareurl }}</a>
+                            </small>
+                            <span class="badge bg-transparent border border-success text-success">{{ suggestion.source || "网络公开" }}</span>
+                            <span class="badge bg-transparent border border-info text-info">{{ suggestion.channel }}</span>
+                            <span v-if="suggestion.datetime" class="badge bg-transparent border border-dark text-dark">{{ suggestion.datetime }}</span>
+                          </div>
+                        </div>
+                        <div class="input-group-append" title="深度搜索">
+                          <button class="btn btn-primary" type="button" @click="searchSuggestions(index, task.taskname)">
+                            <i v-if="smart_param.isSearching && smart_param.index === index" class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></i>
+                            <i v-else class="bi bi-search-heart"></i>
+                          </button>
+                          <div class="input-group-text" title="谷歌搜索">
+                            <a target="_blank" :href="`https://www.google.com/search?q=%22pan.quark.cn/s%22+${task.taskname}`"><i class="bi bi-google"></i></a>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group row" title="支持子目录链接，Web端打开分享点入目录，复制浏览器的URL即可；支持带提取码链接，说明见Wiki">
+                    <label class="col-sm-2 col-form-label">分享链接</label>
+                    <div class="col-sm-10">
+                      <div class="input-group">
+                        <input type="text" name="shareurl[]" class="form-control" v-model="task.shareurl" placeholder="必填" @blur="changeShareurl(task)">
+                        <div class="input-group-append" v-if="task.shareurl">
+                          <button type="button" class="btn btn-outline-secondary" @click="fileSelect.selectDir=true;fileSelect.switchShare=false;fileSelect.previewRegex=false;fileSelect.sortBy='file_name';fileSelect.sortOrder='desc';showShareSelect(index)" title="选择文件夹"><i class="bi bi-folder"></i></button>
+                          <div class="input-group-text">
+                            <a target="_blank" :href="task.shareurl"><i class="bi bi-box-arrow-up-right"></i></a>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group row">
+                    <label class="col-sm-2 col-form-label">保存路径</label>
+                    <div class="col-sm-10">
+                      <div class="input-group">
+                        <input type="text" name="savepath[]" class="form-control" v-model="task.savepath" placeholder="必填" @focus="focusTaskname(index, task)">
+                        <div class="input-group-append">
+                          <button class="btn btn-secondary" type="button" v-if="smart_param.savepath && smart_param.index == index && task.savepath != smart_param.origin_savepath" @click="task.savepath = smart_param.origin_savepath"><i class="bi bi-reply"></i></button>
+                          <button class="btn btn-outline-secondary" type="button" @click="fileSelect.sortBy='file_name';fileSelect.sortOrder='asc';showSavepathSelect(index)">选择</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group row" title="筛选要转存的文件，并可自动重命名">
+                    <label class="col-sm-2 col-form-label">保存规则</label>
+                    <div class="col-sm-10">
+                      <div class="mb-2">
+                        <div class="d-inline-block mr-2 mb-1" v-for="g in saveRulePresetGroups" :key="g.name">
+                          <span class="small text-muted mr-1">{{ g.name }}</span>
+                          <button type="button" class="btn btn-sm mr-1"
+                            v-for="p in g.items" :key="p.id"
+                            :class="isSaveRulePresetActive(task, p) ? 'btn-primary' : 'btn-outline-secondary'"
+                            @click="applySaveRulePreset(task, p)"
+                            :title="p.hint">{{ p.label }}</button>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-info mb-1"
+                          @click="fileSelect.selectDir=true;fileSelect.switchShare=false;fileSelect.previewRegex=true;fileSelect.sortBy='file_name';fileSelect.sortOrder='asc';showShareSelect(index)"
+                          title="对照分享里的真实文件名预览效果">预览效果</button>
+                      </div>
+                      <p class="small text-muted mb-2 mb-md-1" v-if="saveRuleHint(task)">
+                        {{ saveRuleHint(task) }}
+                        <span v-if="saveRuleExample(task)" class="d-block text-info">例：{{ saveRuleExample(task) }}</span>
+                      </p>
+                      <div class="input-group">
+                        <div class="input-group-prepend">
+                          <span class="input-group-text" title="匹配哪些文件；空=全部">筛选</span>
+                        </div>
+                        <input type="text" name="pattern[]" class="form-control" v-model="task.pattern"
+                          placeholder="空=全部；或点上方预设；$TV_PREFIX 等"
+                          list="magicRegex" @dblclick="inputRawMagicRegex(task)"
+                          title="双击可将魔法匹配展开为原始正则">
+                        <div class="input-group-prepend">
+                          <span class="input-group-text" title="重命名；魔法预设通常留空">改名</span>
+                        </div>
+                        <input type="text" name="replace[]" class="form-control" v-model="task.replace"
+                          placeholder="一般留空（魔法预设自带改名）">
+                        <div class="input-group-append" title="01.mp4 与 01.mkv 视为同一文件，不重复转存">
+                          <div class="input-group-text">
+                            <input type="checkbox" v-model="task.ignore_extension">&nbsp;忽略后缀
+                          </div>
+                        </div>
+                      </div>
+                      <datalist id="magicRegex">
+                        <option v-for="(value, key) in formData.magic_regex" :key="key" :value="`${key}`">{{ value.pattern }} → {{ value.replace }}</option>
+                      </datalist>
+                    </div>
+                  </div>
+                  <div class="form-group row" title="只转存修改日期>选中文件的文件，在容量不够或几百集动漫的场景下非常有用">
+                    <label class="col-sm-2 col-form-label">文件起始</label>
+                    <div class="col-sm-10">
+                      <div class="input-group">
+                        <input type="text" class="form-control" placeholder="可选，只转存修改日期>此文件的文件" name="startfid[]" v-model="task.startfid">
+                        <div class="input-group-append" v-if="task.shareurl">
+                          <button class="btn btn-outline-secondary" type="button" @click="fileSelect.selectDir=false;fileSelect.switchShare=false;fileSelect.previewRegex=false;fileSelect.sortBy='updated_at';fileSelect.sortOrder='desc';showShareSelect(index)">选择</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group row" title="需匹配到各级嵌套目录名才会更新，否则子目录在第一次转存后不会更新。注意：递归模式原理是逐级索引，深层嵌套目录的场景下效率非常低，慎用 .*">
+                    <label class="col-sm-2 col-form-label">更新目录</label>
+                    <div class="col-sm-10">
+                      <div class="input-group">
+                        <input type="text" name="update_subdir[]" class="form-control" v-model="task.update_subdir" placeholder="可选，匹配需更新子目录（含各级嵌套目录）的正则表达式，多项以|分割，如 4k|1080p">
+                        <div class="input-group-append" title="重存模式：删除该目录下所有文件，重新转存，大资源包时推荐使用&#x0A;不勾选为递归模式：递归检查，逐级更新嵌套目录，效率低">
+                          <div class="input-group-text">
+                            <input type="checkbox" v-model="task.update_subdir_resave_mode">&nbsp;重存模式
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group row">
+                    <label class="col-sm-2 col-form-label">截止日期</label>
+                    <div class="col-sm-10">
+                      <input type="date" name="enddate[]" class="form-control" v-model="task.enddate" placeholder="可选">
+                    </div>
+                  </div>
+                  <div class="form-group row" title="只在勾选的星期时才运行，在某些周更剧的场景下非常有用">
+                    <label class="col-sm-2 col-form-label">运行星期</label>
+                    <div class="col-sm-10 col-form-label">
+                      <div class="form-check form-check-inline" title="也可用作任务总开关">
+                        <input class="form-check-input" type="checkbox" :checked="task.runweek.length === 7" @change="toggleAllWeekdays(task)" :indeterminate.prop="task.runweek.length > 0 && task.runweek.length < 7">
+                        <label class="form-check-label">全选</label>
+                      </div>
+                      <div class="form-check form-check-inline" v-for="(day, index) in weekdays" :key="index">
+                        <input class="form-check-input" type="checkbox" v-model="task.runweek" :value="index+1">
+                        <label class="form-check-label" v-html="day"></label>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group row" v-if="Object.keys(getAvailablePlugins(formData.plugins)).length" title="单个任务的插件开关与路径">
+                    <label class="col-sm-2 col-form-label">插件选项</label>
+                    <div class="col-sm-10">
+                      <p class="small text-muted mb-1">
+                        例：跨盘同步需把 <code>openlist_sync.enable</code> 设为 <code>true</code>；
+                        <code>save_path</code> 可空（跟本任务保存路径一致）。
+                        全局地址/Token/存储 ID 在「系统配置 → 插件」填写。
+                      </p>
+                      <v-jsoneditor v-model="task.addition" :options="{mode:'tree'}" :plus="false" height="180px"></v-jsoneditor>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+            <div class="row mt-5">
+              <div class="col-sm-12 text-center">
+                <div class="btn-group" role="group" aria-label="任务操作">
+                  <button type="button" class="btn btn-primary" @click="addTask()"><i class="bi bi-plus"></i> 增加任务</button>
+                  <button type="button" class="btn btn-primary" @click="addTaskForClipboard()" title="从粘贴板导入"><i class="bi bi-clipboard-plus"></i></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bottom-buttons" v-if="activeTab !== 'aria2'">
+            <button class="btn btn-success" data-toggle="tooltip" data-placement="top" title="保存 CTRL+S"><i class="bi bi-floppy2-fill"></i></button>
+            <button type="button" class="btn btn-primary" data-toggle="tooltip" data-placement="top" title="运行 CTRL+R" @click="runScriptNow()"><i class="bi bi-play-fill"></i></button>
+            <button type="button" class="btn btn-info" data-toggle="tooltip" data-placement="top" title="单击回顶，双击到底" @click="scrollToX(0)" @dblclick="scrollToX()"><i class="bi bi-chevron-bar-up"></i></button>
+          </div>
+        </form>
+
+          <!-- Aria2 内置下载列表 -->
+          <div v-if="activeTab === 'aria2'" class="pt-3">
+            <div class="row title mt-0 align-items-center">
+              <div class="col-md-8">
+                <h2><i class="bi bi-cloud-download"></i> Aria2 下载列表</h2>
+                <small class="text-muted" v-if="aria2.version">RPC v{{ aria2.version }} · {{ aria2HostPort }}</small>
+              </div>
+              <div class="col-md-4 text-right">
+                <div class="form-check form-check-inline mr-2">
+                  <input class="form-check-input" type="checkbox" id="aria2AutoRefresh" v-model="aria2.autoRefresh" @change="toggleAria2AutoRefresh">
+                  <label class="form-check-label" for="aria2AutoRefresh">自动刷新</label>
+                </div>
+                <button type="button" class="btn btn-outline-primary btn-sm" @click="fetchAria2Downloads(true)" :disabled="aria2.loading">
+                  <i class="bi bi-arrow-clockwise" :class="{'spin': aria2.loading}"></i> 刷新
+                </button>
+              </div>
+            </div>
+
+            <div v-if="aria2.error" class="alert alert-warning">{{ aria2.error }}</div>
+
+            <div class="row mb-3" v-if="aria2.stat">
+              <div class="col-6 col-md-3" v-for="card in aria2StatCards" :key="card.label">
+                <div class="border rounded p-2 text-center mb-2 mb-md-0">
+                  <div class="text-muted small">{{ card.label }}</div>
+                  <strong>{{ card.value }}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="row mb-3 align-items-center">
+              <div class="col-md-5 mb-2 mb-md-0">
+                <input type="search" class="form-control form-control-sm" v-model="aria2Filter" placeholder="筛选文件名 / 目录 / 状态…">
+              </div>
+              <div class="col-md-7 text-md-right">
+                <div class="btn-group btn-group-sm">
+                  <button type="button" class="btn btn-outline-secondary" title="全部暂停" @click="aria2Action('pauseAll')" :disabled="aria2.loading">
+                    <i class="bi bi-pause-fill"></i> 全暂停
+                  </button>
+                  <button type="button" class="btn btn-outline-success" title="全部继续" @click="aria2Action('unpauseAll')" :disabled="aria2.loading">
+                    <i class="bi bi-play-fill"></i> 全续传
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <ul class="nav nav-tabs mb-3">
+              <li class="nav-item" v-for="tab in aria2Tabs" :key="tab.key">
+                <a class="nav-link" href="#" :class="{active: aria2.subTab===tab.key}" @click.prevent="aria2.subTab=tab.key">{{ tab.label }} ({{ tab.count }})</a>
+              </li>
+            </ul>
+
+            <div class="table-responsive">
+              <table class="table table-sm table-hover align-middle">
+                <thead class="thead-light">
+                  <tr>
+                    <th style="min-width:180px">文件名</th>
+                    <th style="width:90px">状态</th>
+                    <th style="width:160px">进度</th>
+                    <th style="width:90px">速度</th>
+                    <th style="width:100px">大小</th>
+                    <th style="width:120px">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in aria2Rows" :key="row.gid">
+                    <td>
+                      <div class="text-truncate" style="max-width:360px" :title="row.name">{{ row.name }}</div>
+                      <small class="text-muted text-truncate d-block" style="max-width:360px">{{ row.dir }}</small>
+                    </td>
+                    <td><span class="badge" :class="row.badge">{{ row.status }}</span></td>
+                    <td>
+                      <div class="progress" style="height: 18px;">
+                        <div class="progress-bar" role="progressbar" :style="{width: row.progress + '%'}" :aria-valuenow="row.progress" aria-valuemin="0" aria-valuemax="100">
+                          {{ row.progress }}%
+                        </div>
+                      </div>
+                    </td>
+                    <td>{{ row.speed }}</td>
+                    <td>{{ row.size }}</td>
+                    <td>
+                      <div class="btn-group btn-group-sm">
+                        <button type="button" class="btn btn-outline-secondary" title="暂停" v-if="row.canPause" @click="aria2Action('pause', row.gid)"><i class="bi bi-pause-fill"></i></button>
+                        <button type="button" class="btn btn-outline-success" title="继续" v-if="row.canResume" @click="aria2Action('unpause', row.gid)"><i class="bi bi-play-fill"></i></button>
+                        <button type="button" class="btn btn-outline-warning" title="失败重下" v-if="row.canRetry" @click="aria2Action('retry', row.gid)"><i class="bi bi-arrow-repeat"></i></button>
+                        <button type="button" class="btn btn-outline-danger" title="删除任务" v-if="row.canRemove" @click="aria2Action('remove', row.gid)"><i class="bi bi-x-lg"></i></button>
+                        <button type="button" class="btn btn-outline-danger" title="清除记录" v-if="row.canPurge" @click="aria2Action('remove_result', row.gid)"><i class="bi bi-trash"></i></button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr v-if="!aria2Rows.length">
+                    <td colspan="6" class="text-center text-muted py-4">暂无任务</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+      </main>
+    </div>
+
+    <!-- 模态框 Cookie 扫码获取 -->
+    <div class="modal" tabindex="-1" id="cookieQrModal">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><i class="bi bi-phone"></i> 扫码获取夸克 Cookie</h5>
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close" @click="stopCookieQrPoll">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+          <div class="modal-body text-center">
+            <div v-if="cookieUi.qr.loading" class="py-4">
+              <div class="spinner-border text-primary" role="status"></div>
+              <p class="mt-2 mb-0 text-muted">正在生成二维码…</p>
+            </div>
+            <div v-else-if="cookieUi.qr.error" class="alert alert-warning">{{ cookieUi.qr.error }}</div>
+            <div v-else>
+              <img v-if="cookieUi.qr.image" :src="'data:image/png;base64,' + cookieUi.qr.image" width="220" height="220" class="border rounded" alt="扫码登录">
+              <p class="mt-3 mb-1">请用 <b>夸克 App</b> 扫描二维码登录</p>
+              <p class="text-muted small mb-2">
+                状态：
+                <span v-if="cookieUi.qr.status==='waiting'" class="text-primary">等待扫码…</span>
+                <span v-else-if="cookieUi.qr.status==='ok'" class="text-success">已获取 ✓</span>
+                <span v-else-if="cookieUi.qr.status==='expired'" class="text-danger">已过期</span>
+                <span v-else>{{ cookieUi.qr.status || '准备中' }}</span>
+              </p>
+              <p class="text-muted small">若持续失败：可用「粘贴 Cookie」；容器需能访问 uop.quark.cn / pan.quark.cn</p>
+              <button type="button" class="btn btn-sm btn-outline-primary" @click="startCookieQr" :disabled="cookieUi.qr.loading">刷新二维码</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 模态框 运行日志 -->
+    <div class="modal" tabindex="-1" id="logModal">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title"><b>运行日志</b>
+              <div v-if="modalLoading" class="spinner-border spinner-border-sm m-1" role="status"></div>
+            </h5>
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+          <div class="modal-body">
+            <pre>{{ run_log }}</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 模态框 文件选择 -->
+    <div class="modal" tabindex="-1" id="fileSelectModal">
+      <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title">
+              <b v-if="fileSelect.previewRegex">正则处理预览</b>
+              <b v-else-if="fileSelect.selectDir">选择{{fileSelect.selectShare ? '需转存的' : '保存到的'}}文件夹</b>
+              <b v-else>选择起始文件</b>
+              <div v-if="modalLoading" class="spinner-border spinner-border-sm m-1" role="status"></div>
+            </h5>
+            <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+              <span aria-hidden="true">&times;</span>
+            </button>
+          </div>
+          <div class="modal-body small">
+            <!-- 分享链接来源 -->
+            <div class="mb-3 row" v-if="fileSelect.switchShare">
+              <div class="col-sm-8">
+                <div>
+                  <b>名称：</b>
+                  <span :title="fileSelect.share.content">{{ fileSelect.share.taskname }}</span>
+                </div>
+                <div>
+                  <b>链接：</b>
+                  <a :href="fileSelect.share.shareurl" target="_blank" @click.stop>{{ fileSelect.share.shareurl }}</a>
+                </div>
+                <div>
+                  <b>来源：</b>
+                  <span class="badge bg-transparent border border-success text-success">{{ fileSelect.share.source || "网络公开" }}</span>
+                  <span class="badge bg-transparent border border-info text-info" v-if="fileSelect.share.channel">{{ fileSelect.share.channel }}</span>
+                </div>
+                <div v-if="fileSelect.share.datetime">
+                  <b>时间：</b>
+                  <span>{{ fileSelect.share.datetime }}</span>
+                </div>
+              </div>
+              <div class="col-sm-4 text-right">
+                <div class="btn-group" title="资源搜索结果切换">
+                  <button type="button" class="btn btn-sm btn-outline-primary" @click="switchShare(-1)">上一个</button>
+                  <button type="button" class="btn btn-sm btn-outline-primary" @click="switchShare(1)">下一个</button>
+                </div>
+              </div>
+            </div>
+            <div class="alert alert-warning" v-if="fileSelect.error">{{ fileSelect.error }}</div>
+            <div v-else>
+              <!-- 正则处理表达式 -->
+              <div class="mb-3" v-if="fileSelect.previewRegex && fileSelect.index<this.formData.tasklist.length">
+                <div><b>匹配表达式：</b><span class="badge badge-info">{{ formData.tasklist[fileSelect.index].pattern }}</span>
+                  <span class="badge badge-info" v-if="formData.tasklist[fileSelect.index].pattern in formData.magic_regex">{{ formData.magic_regex[formData.tasklist[fileSelect.index].pattern].pattern }}</span>
+                </div>
+                <div><b>替换表达式：</b><span class="badge badge-info" v-if="formData.tasklist[fileSelect.index].replace">{{ formData.tasklist[fileSelect.index].replace }}</span>
+                  <span class="badge badge-info" v-else-if="formData.tasklist[fileSelect.index].pattern in formData.magic_regex">{{ formData.magic_regex[formData.tasklist[fileSelect.index].pattern].replace }}</span>
+                </div>
+              </div>
+              <!-- 面包屑导航 -->
+              <nav aria-label="breadcrumb" v-if="fileSelect.selectDir">
+                <ol class="breadcrumb">
+                  <li class="breadcrumb-item cursor-pointer" @click="navigateTo('0','/')"><i class="bi bi-house-door"></i></li>
+                  <li v-for="(item, index) in fileSelect.paths" class="breadcrumb-item">
+                    <a v-if="index != fileSelect.paths.length - 1" href="#" @click="navigateTo(item.fid, item.name)">{{ item.name }}</a>
+                    <span v-else class="text-muted">{{ item.name }}</span>
+                  </li>
+                </ol>
+              </nav>
+              <!-- 文件列表 -->
+              <table class="table table-hover table-sm">
+                <thead>
+                  <tr>
+                    <th scope="col" class="cursor-pointer" @click="sortFileList('file_name')">
+                      文件名
+                      <span v-if="fileSelect.sortBy === 'file_name'">{{ fileSelect.sortOrder === "asc" ? "↑" : "↓" }}</span>
+                    </th>
+                    <th scope="col" v-if="fileSelect.selectShare">
+                      正则处理
+                    </th>
+                    <template v-if="!fileSelect.previewRegex">
+                      <th scope="col">
+                        大小
+                      </th>
+                      <th scope="col" class="cursor-pointer" @click="sortFileList('updated_at')">
+                        修改日期
+                        <span v-if="fileSelect.sortBy === 'updated_at'">{{ fileSelect.sortOrder === "asc" ? "↑" : "↓" }}</span>
+                      </th>
+                      <th scope="col" v-if="!fileSelect.selectShare">
+                        操作
+                      </th>
+                    </template>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(file, key) in fileSelect.fileList" :key="key" @click="fileSelect.selectDir ? (file.dir ? navigateTo(file.fid, file.file_name) : null) : selectStartFid(file.fid)" :class="{'cursor-pointer': fileSelect.selectDir ? file.dir : true}">
+                    <td><i class="bi mr-1" :class="file.dir ? 'bi-folder-fill text-warning' : 'bi-file-earmark'"></i>{{file.file_name}}</td>
+                    <td v-if="fileSelect.selectShare" :class="file.file_name_re ? 'text-success' : file.file_name_saved ? 'text-muted' : 'text-danger'">{{file.file_name_re || file.file_name_saved || '&times;'}}</td>
+                    <template v-if="!fileSelect.previewRegex">
+                      <td v-if="file.dir">{{ file.include_items }}项</td>
+                      <td v-else>{{file.size | size}}</td>
+                      <td>{{file.updated_at | ts2date}}</td>
+                      <td v-if="!fileSelect.selectShare"><a class="cursor-pointer text-muted" @click.stop.prevent="deleteFile(file.fid, file.file_name, file.dir)">删除</a></td>
+                    </template>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="modal-footer" v-if="fileSelect.selectDir && !fileSelect.previewRegex">
+            <span>{{ fileSelect.selectShare ? '转存：' : '保存到：' }}</span>
+            <button type="button" class="btn btn-primary btn-sm" @click="selectCurrentFolder()">当前文件夹</button>
+            <button type="button" class="btn btn-primary btn-sm" v-if="!fileSelect.selectShare" @click="selectCurrentFolder(true)">当前文件夹<span class="badge badge-light" v-if="fileSelect.index<this.formData.tasklist.length">/{{ formData.tasklist[fileSelect.index].taskname }}</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast 提示 -->
+    <div class="toast-container">
+      <div v-for="toast in toasts" :key="toast.id" class="toast show shadow-sm" :class="toast.type" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="toast-body d-flex align-items-center">
+          <i class="bi mr-2" :class="getToastIcon(toast.type)"></i>
+          <span>{{ toast.message }}</span>
+          <button type="button" class="ml-auto close" @click="removeToast(toast.id)" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <script>
+    var app = new Vue({
+      el: '#app',
+      data: {
+        version: "[[ version ]]",
+        versionTips: "",
+        plugin_flags: "[[ plugin_flags ]]",
+        weekdays: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+        formData: {
+          cookie: [],
+          push_config: {},
+          media_servers: {},
+          plugins: {},
+          tasklist: [],
+          magic_regex: {},
+          source: {
+            net: {
+              enable: ""
+            },
+            cloudsaver: {
+              server: "",
+              username: "",
+              password: "",
+              token: ""
+            },
+            pansou: {
+              server: ""
+            }
+          },
+        },
+        toasts: [],
+        newTask: {
+          taskname: "",
+          shareurl: "",
+          savepath: "/",
+          pattern: "$TV_PREFIX",
+          replace: "",
+          enddate: "",
+          addition: {},
+          ignore_extension: false,
+          runweek: [1, 2, 3, 4, 5, 6, 7]
+        },
+        run_log: "",
+        taskDirs: [""],
+        taskDirSelected: "",
+        taskNameFilter: "",
+        modalLoading: false,
+        smart_param: {
+          index: null,
+          savepath: "",
+          origin_savepath: "",
+          taskSuggestions: {},
+          showSuggestions: false,
+          isSearching: false,
+          isVerifying: false,
+          searchTimer: null,
+        },
+        activeTab: 'tasklist',
+        configModified: false,
+        aria2: {
+          loading: false,
+          error: "",
+          autoRefresh: true,
+          timer: null,
+          subTab: 'active',
+          version: "",
+          stat: null,
+          active: [],
+          waiting: [],
+          stopped: [],
+        },
+        cookieUi: {
+          validating: -1,
+          info: {},
+          qr: {
+            loading: false,
+            error: "",
+            status: "",
+            token: "",
+            req_id: "",
+            image: "",
+            timer: null,
+            targetIndex: 0,
+          },
+        },
+        notifyToggleOptions: [
+          { key: 'QUARK_SIGN_NOTIFY', label: '签到通知', desc: '每日签到成功时推送' },
+          { key: 'COOKIE_EXPIRE_NOTIFY', label: 'Cookie 到期提醒', desc: '转存账号 Cookie 失效时推送（约每小时检查）' },
+          { key: 'TASK_INVALID_NOTIFY', label: '任务异常立即提醒', desc: '分享失效/被删/转存失败立刻推送；恢复时也会提醒一次' },
+          { key: 'OPENLIST_SYNC_NOTIFY', label: '夸克→目标盘同步通知', desc: 'openlist_sync 复制成功写入汇总；失败立刻推送（如夸克→115）' },
+          { key: 'ARIA2_DOWNLOAD_START_NOTIFY', label: '开启下载任务通知', desc: '推送到 Aria2 开始下载时推送' },
+          { key: 'ARIA2_DOWNLOAD_COMPLETE_NOTIFY', label: '完成下载任务通知', desc: 'Aria2 下载完成或失败时推送' },
+          { key: 'ARIA2_COMPLETE_REFRESH_MEDIA', label: '完成下载后刷新媒体库', desc: '完成后按任务名/路径刷新 Emby、Plex（需已配置插件）' },
+        ],
+        aria2Filter: '',
+        pluginTitles: {
+          openlist_sync: 'OpenList 跨盘同步（夸克→115 等）',
+          openlist: 'OpenList 目录刷新',
+          openlist_strm: '触发外部 STRM 项目',
+          openlist_strm_gen: '本机生成 STRM',
+          aria2: 'Aria2 下载',
+          emby: 'Emby 刷新媒体库',
+          plex: 'Plex 刷新媒体库',
+          smartstrm: 'SmartStrm',
+          auto_unarchive: '自动云解压',
+          fnv: '飞牛影视',
+        },
+        pluginFieldMeta: {
+          openlist_sync: {
+            url: { label: 'OpenList 地址', hint: '不要末尾斜杠', placeholder: 'http://192.168.1.10:5244' },
+            token: { label: '管理 Token', hint: 'OpenList 设置 → 其他 → 令牌（管理员，guest 不可用）', placeholder: 'eyJ...' },
+            quark_storage_id: { label: '夸克存储 ID', hint: '管理→存储→夸克那条的数字 id；驱动须为 Quark/Quark Open，且挂载夸克根目录', placeholder: '1' },
+            save_storage_id: { label: '目标存储 ID', hint: '要同步到的网盘（如 115）的数字 id', placeholder: '2' },
+            tv_mode: { label: '剧集模式', hint: '空或 0=原样同步；填 1 只同步「任务名.SxxExx.mp4/mkv」。用「剧集·追更」命名时建议留空', placeholder: '留空' },
+            rapid_only: { label: '仅秒传', hint: '勾选后：无目标盘所需哈希（115 要 SHA1）则跳过，不走下传；建议保持开启', placeholder: '' },
+          },
+          openlist: {
+            url: { label: 'OpenList 地址', hint: '同 openlist_sync', placeholder: 'http://192.168.1.10:5244' },
+            token: { label: '管理 Token', hint: '同 openlist_sync', placeholder: 'eyJ...' },
+            storage_id: { label: '夸克存储', hint: '数字 id，或 /挂载路径:/夸克目录', placeholder: '1 或 /quark:/' },
+          },
+          openlist_strm_gen: {
+            url: { label: 'OpenList 地址', placeholder: 'http://192.168.1.10:5244' },
+            token: { label: '管理 Token', placeholder: 'eyJ...' },
+            storage_id: { label: '夸克存储 ID', hint: '同 openlist', placeholder: '1' },
+            strm_save_dir: { label: 'STRM 保存目录', hint: '本机/容器内路径', placeholder: '/media' },
+            strm_replace_host: { label: '链接主机', hint: '可空，默认用上面 url', placeholder: '可空' },
+          },
+          openlist_strm: {
+            url: { label: 'STRM 项目地址', hint: 'alist-strm / 同类项目的 Web 地址', placeholder: 'http://...' },
+            cookie: { label: '登录 Cookie', hint: 'F12 抓取，需含 session=', placeholder: 'session=ey...' },
+            config_id: { label: '配置 ID', hint: '多个用英文逗号分隔', placeholder: '1,2' },
+          },
+          aria2: {
+            host_port: { label: 'RPC 地址', hint: 'host:port 或完整 http(s) URL', placeholder: '172.17.0.1:6800' },
+            secret: { label: 'RPC 密钥', hint: '与 Aria2 rpc-secret 一致', placeholder: '可空' },
+            dir: { label: '下载目录', hint: 'Aria2 进程可写路径', placeholder: '/Downloads' },
+          },
+          emby: {
+            url: { label: 'Emby 地址', placeholder: 'http://192.168.1.10:8096' },
+            token: { label: 'API 密钥', hint: 'Emby 后台 → API 密钥', placeholder: '' },
+          },
+          plex: {
+            url: { label: 'Plex 地址', placeholder: 'http://192.168.1.10:32400' },
+            token: { label: 'Plex Token', hint: '请求头 X-Plex-Token', placeholder: '' },
+            quark_root_path: { label: '夸克在 Plex 的根', hint: '夸克 /a 对应 Plex /quark/a 则填 /quark', placeholder: '/quark' },
+          },
+        },
+        saveRulePresets: [
+          { id: 'all', group: '通用', label: '全部', pattern: '', replace: '', hint: '不筛选、不改名，分享里有什么转什么', example: '' },
+          { id: 'video', group: '通用', label: '只要视频', pattern: '\\.(mp4|mkv|mov|m4v|avi|ts|wmv|flv|m2ts|webm|iso)$', replace: '', hint: '只转存常见视频后缀，过滤字幕/压缩包等', example: '正片.mp4 ✓　字幕.srt ✗' },
+          { id: 'movie', group: '电影', label: '去预告', pattern: '$MOVIE', replace: '', hint: '只要正片视频，排除预告/花絮/Trailer；不改名', example: '电影.mkv ✓　预告.mp4 ✗' },
+          { id: 'movie_name', group: '电影', label: '按任务名', pattern: '$MOVIE_NAME', replace: '', hint: '去预告后改名为「任务名.后缀」（任务名填片名）', example: '乱码.mkv → 任务名.mkv' },
+          { id: 'tv_prefix', group: '剧集', label: '追更', pattern: '$TV_PREFIX', replace: '', hint: '推荐：按集数自动加 S01E01 - 前缀，原名保留', example: '01_4K.mkv → S01E01 - 01_4K.mkv' },
+          { id: 'tv_magic', group: '剧集', label: '标准名', pattern: '$TV_MAGIC', replace: '', hint: '重命名为「任务名.S01E01.后缀」', example: 'xxx.mp4 → 任务名.S01E01.mp4' },
+          { id: 'anime', group: '动画', label: '追更', pattern: '$ANIME_PREFIX', replace: '', hint: '同剧集追更，额外过滤 OP/ED/PV/特典', example: '01.mkv → S01E01 - 01.mkv　OP1.mkv ✗' },
+          { id: 'show_prefix', group: '综艺', label: 'S0xE0x', pattern: '$SHOW_PREFIX', replace: '', hint: '只在前面加 S01E0x -，按文件顺序自动 +1（E01、E02…），原名不动', example: 'a.mkv → S01E01 - a.mkv　b.mkv → S01E02 - b.mkv' },
+          { id: 'show', group: '综艺', label: '标准名', pattern: '$SHOW_MAGIC', replace: '', hint: '过滤彩蛋后改名为「任务名.S01E03.第3期.后缀」', example: '…第3期… → 任务名.S01E03.第3期.mp4' },
+          { id: 'black', group: '过滤', label: '去彩蛋', pattern: '$BLACK_WORD', replace: '', hint: '排除纯享/加更/训练室等；可与其它规则搭配理解黑名单', example: '正片 ✓　加更 ✗' },
+        ],
+        fileSelect: {
+          index: null,
+          share: {},
+          shareurl: "",
+          stoken: "",
+          fileList: [],
+          paths: [],
+          selectDir: true,
+          selectShare: true,
+          switchShare: false,
+          previewRegex: false,
+          sortBy: "updated_at",
+          sortOrder: "desc"
+        },
+      },
+      computed: {
+        saveRulePresetGroups() {
+          const order = [];
+          const map = {};
+          (this.saveRulePresets || []).forEach(p => {
+            const g = p.group || '其它';
+            if (!map[g]) {
+              map[g] = [];
+              order.push(g);
+            }
+            map[g].push(p);
+          });
+          return order.map(name => ({ name, items: map[name] }));
+        },
+        pushChannelConfig() {
+          const skip = {
+            QUARK_SIGN_NOTIFY: 1,
+            COOKIE_EXPIRE_NOTIFY: 1,
+            TASK_INVALID_NOTIFY: 1,
+            OPENLIST_SYNC_NOTIFY: 1,
+            ARIA2_DOWNLOAD_START_NOTIFY: 1,
+            ARIA2_DOWNLOAD_COMPLETE_NOTIFY: 1,
+            ARIA2_COMPLETE_REFRESH_MEDIA: 1,
+          };
+          const src = this.formData.push_config || {};
+          const out = {};
+          Object.keys(src).forEach(k => {
+            if (!skip[k]) out[k] = src[k];
+          });
+          return out;
+        },
+        aria2HostPort() {
+          return (this.formData.plugins && this.formData.plugins.aria2 && this.formData.plugins.aria2.host_port) || '';
+        },
+        aria2CurrentList() {
+          return this.aria2[this.aria2.subTab] || [];
+        },
+        aria2Tabs() {
+          return [
+            { key: 'active', label: '下载中', count: this.aria2.active.length },
+            { key: 'waiting', label: '等待', count: this.aria2.waiting.length },
+            { key: 'stopped', label: '已完成/停止', count: this.aria2.stopped.length },
+          ];
+        },
+        aria2StatCards() {
+          const s = this.aria2.stat || {};
+          return [
+            { label: '下载速度', value: this.formatSize(s.downloadSpeed) + '/s' },
+            { label: '活跃', value: s.numActive || 0 },
+            { label: '等待', value: s.numWaiting || 0 },
+            { label: '已停止', value: s.numStopped || 0 },
+          ];
+        },
+        aria2Rows() {
+          const kw = (this.aria2Filter || '').trim().toLowerCase();
+          return this.aria2CurrentList.map(item => {
+            const status = item.status || '';
+            const progress = this.aria2Progress(item);
+            const name = this.aria2FileName(item);
+            return {
+              gid: item.gid,
+              name,
+              dir: item.dir || '',
+              status,
+              badge: this.aria2StatusBadge(status),
+              progress,
+              speed: this.formatSize(item.downloadSpeed) + '/s',
+              size: this.formatSize(item.totalLength),
+              canPause: status === 'active' || status === 'waiting',
+              canResume: status === 'paused',
+              canRemove: status === 'active' || status === 'waiting' || status === 'paused',
+              canPurge: status === 'complete' || status === 'error' || status === 'removed',
+              canRetry: status === 'error' || status === 'complete',
+            };
+          }).filter(row => {
+            if (!kw) return true;
+            return (row.name || '').toLowerCase().includes(kw)
+              || (row.dir || '').toLowerCase().includes(kw)
+              || (row.status || '').toLowerCase().includes(kw);
+          });
+        },
+      },
+      filters: {
+        ts2date: function (value) {
+          const date = new Date(value);
+          return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()} ${date.getHours()}:${date.getMinutes().toString().padStart(2, '0')}`;
+        },
+        size: function (value) {
+          if (value === 0 || value === '0') return '0B';
+          if (!value) return "";
+          const unitArr = ["B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
+          const srcsize = parseFloat(value);
+          const index = srcsize ? Math.floor(Math.log(srcsize) / Math.log(1024)) : 0;
+          const size = (srcsize / Math.pow(1024, index)).toFixed(1).replace(/\.?0+$/, "");
+          return size + unitArr[index];
+        }
+      },
+      watch: {
+        formData: {
+          handler(newVal, oldVal) {
+            this.configModified = true;
+          },
+          deep: true
+        }
+      },
+      mounted() {
+        this.fetchData();
+        this.checkNewVersion();
+        $('[data-toggle="tooltip"]').tooltip();
+        document.addEventListener('keydown', this.handleKeyDown);
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('.input-group')) {
+            this.smart_param.showSuggestions = false;
+          }
+        });
+        window.addEventListener('beforeunload', this.handleBeforeUnload);
+      },
+      beforeDestroy() {
+        window.removeEventListener('beforeunload', this.handleBeforeUnload);
+        this.stopAria2AutoRefresh();
+        this.stopCookieQrPoll();
+      },
+      methods: {
+        changeTab(tab) {
+          this.activeTab = tab;
+          if (tab === 'aria2') {
+            this.fetchAria2Downloads(true);
+            this.toggleAria2AutoRefresh();
+          } else {
+            this.stopAria2AutoRefresh();
+          }
+          if (window.innerWidth <= 768) {
+            $('#sidebarMenu').collapse('toggle')
+          }
+        },
+        formatSize(value) {
+          if (value === 0 || value === '0') return '0B';
+          if (!value && value !== 0) return '0B';
+          const unitArr = ["B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
+          const srcsize = parseFloat(value) || 0;
+          if (!srcsize) return '0B';
+          const index = Math.floor(Math.log(srcsize) / Math.log(1024));
+          const size = (srcsize / Math.pow(1024, index)).toFixed(1).replace(/\.?0+$/, "");
+          return size + unitArr[index];
+        },
+        fetchAria2Downloads(force = false) {
+          if (this.aria2.loading && !force) return;
+          this.aria2.loading = true;
+          axios.get('/api/aria2/downloads')
+            .then(response => {
+              if (response.data.success) {
+                const data = response.data.data || {};
+                Object.assign(this.aria2, {
+                  error: "",
+                  active: data.active || [],
+                  waiting: data.waiting || [],
+                  stopped: data.stopped || [],
+                  stat: data.stat || null,
+                  version: data.version || "",
+                });
+              } else {
+                Object.assign(this.aria2, {
+                  error: response.data.message || "获取 Aria2 下载列表失败",
+                  active: [],
+                  waiting: [],
+                  stopped: [],
+                  stat: null,
+                });
+              }
+            })
+            .catch(error => {
+              this.aria2.error = (error.response && error.response.data && error.response.data.message) || error.message || "请求失败";
+            })
+            .finally(() => {
+              this.aria2.loading = false;
+            });
+        },
+        toggleAria2AutoRefresh() {
+          this.stopAria2AutoRefresh();
+          if (this.aria2.autoRefresh && this.activeTab === 'aria2') {
+            this.aria2.timer = setInterval(() => this.fetchAria2Downloads(false), 3000);
+          }
+        },
+        stopAria2AutoRefresh() {
+          if (this.aria2.timer) {
+            clearInterval(this.aria2.timer);
+            this.aria2.timer = null;
+          }
+        },
+        aria2FileName(item) {
+          if (!item) return "";
+          const btName = item.bittorrent && item.bittorrent.info && item.bittorrent.info.name;
+          if (btName) return btName;
+          const path = (item.files && item.files[0] && item.files[0].path) || "";
+          if (!path) return item.gid;
+          return path.split(/[/\\]/).pop() || path;
+        },
+        aria2Progress(item) {
+          const total = parseInt(item.totalLength || 0, 10);
+          const done = parseInt(item.completedLength || 0, 10);
+          if (!total) return 0;
+          return Math.min(100, Math.round(done * 1000 / total) / 10);
+        },
+        aria2StatusBadge(status) {
+          return ({
+            active: 'badge-primary',
+            waiting: 'badge-info',
+            paused: 'badge-secondary',
+            complete: 'badge-success',
+            error: 'badge-danger',
+            removed: 'badge-dark',
+          })[status] || 'badge-light';
+        },
+        aria2Action(action, gid) {
+          const payload = { action };
+          if (gid) payload.gid = gid;
+          axios.post('/api/aria2/action', payload)
+            .then(response => {
+              if (!response.data.success) {
+                this.showToast(response.data.message || '操作失败', 'warning');
+              } else if (action === 'retry') {
+                this.showToast('已重新添加下载', 'success');
+              }
+              this.fetchAria2Downloads(true);
+            })
+            .catch(error => {
+              this.showToast(error.message || '操作失败', 'danger');
+            });
+        },
+        checkNewVersion() {
+          this.versionTips = (this.version || '') + ' · 魔改版';
+          axios.get('https://api.github.com/repos/Cp0204/quark-auto-save/tags')
+            .then(response => {
+              latestVersion = response.data[0].name;
+              console.log(`检查版本：当前 ${this.version} 上游最新 ${latestVersion}`);
+              if (latestVersion != this.version) {
+                this.versionTips += ` <sup><span class="badge badge-pill badge-secondary" title="上游最新">上游 ${latestVersion}</span></sup>`;
+              }
+            })
+            .catch(error => {
+              console.error('Error:', error);
+            });
+        },
+        fetchData() {
+          axios.get('/data')
+            .then(response => {
+              config_data = response.data.data
+              // cookie兼容
+              if (typeof config_data.cookie === 'string')
+                config_data.cookie = [config_data.cookie];
+              // 添加星期预设
+              config_data.tasklist = config_data.tasklist.map(task => {
+                if (!task.hasOwnProperty('runweek')) {
+                  task.runweek = [1, 2, 3, 4, 5, 6, 7];
+                }
+                return task;
+              });
+              // 获取所有任务父目录
+              config_data.tasklist.forEach(item => {
+                parentDir = this.getParentDirectory(item.savepath)
+                if (!this.taskDirs.includes(parentDir))
+                  this.taskDirs.push(parentDir);
+              });
+              this.newTask.addition = config_data.task_plugins_config_default;
+              // 通知开关默认值
+              if (!config_data.push_config) config_data.push_config = {};
+              ['QUARK_SIGN_NOTIFY', 'COOKIE_EXPIRE_NOTIFY', 'ARIA2_DOWNLOAD_START_NOTIFY', 'ARIA2_DOWNLOAD_COMPLETE_NOTIFY', 'ARIA2_COMPLETE_REFRESH_MEDIA'].forEach(k => {
+                if (config_data.push_config[k] === undefined) {
+                  config_data.push_config[k] = true;
+                }
+              });
+              // 确保source配置存在
+              if (!config_data.source) {
+                config_data.source = {};
+              }
+              if (!config_data.source.cloudsaver) {
+                config_data.source.cloudsaver = {
+                  server: "",
+                  username: "",
+                  password: "",
+                  token: ""
+                };
+              }
+              if (!config_data.source.pansou) {
+                config_data.source.pansou = {
+                  server: ""
+                };
+              }
+              if (!config_data.source.net) {
+                config_data.source.net = {
+                  enable: ""
+                };
+              }
+              this.formData = config_data;
+              setTimeout(() => {
+                this.configModified = false;
+              }, 100);
+            })
+            .catch(error => {
+              console.error('Error fetching data:', error);
+            });
+        },
+        handleKeyDown(event) {
+          if (event.ctrlKey || event.metaKey) {
+            if (event.keyCode === 83 || event.key === 's') {
+              event.preventDefault();
+              this.saveConfig();
+            } else if (event.keyCode === 82 || event.key === 'r') {
+              event.preventDefault();
+              this.runScriptNow();
+            }
+          }
+        },
+        handleBeforeUnload(e) {
+          if (this.configModified) {
+            e.preventDefault();
+            e.returnValue = '配置已修改但未保存，确定要离开吗？';
+            return e.returnValue;
+          }
+        },
+        saveConfig() {
+          axios.post('/update', this.formData)
+            .then(response => {
+              if (response.data.success) {
+                this.configModified = false;
+                this.showToast(response.data.message, 'success');
+              } else {
+                this.showToast(response.data.message, 'error');
+              }
+              console.log('Config saved result:', response.data);
+            })
+            .catch(error => {
+              console.error('Error saving config:', error);
+            });
+        },
+        addCookie() {
+          this.formData.cookie.push("");
+        },
+        removeCookie(index) {
+          if (this.formData.cookie[index] == "" || confirm("确认删除吗？")) {
+            this.formData.cookie.splice(index, 1);
+            this.$delete(this.cookieUi.info, index);
+          }
+        },
+        openCookieQrModal(index = 0) {
+          this.cookieUi.qr.targetIndex = (typeof index === 'number') ? index : 0;
+          if (!this.formData.cookie.length) this.formData.cookie.push("");
+          $('#cookieQrModal').modal('show');
+          this.startCookieQr();
+          $('#cookieQrModal').one('hidden.bs.modal', () => this.stopCookieQrPoll());
+        },
+        startCookieQr() {
+          this.stopCookieQrPoll();
+          this.cookieUi.qr.loading = true;
+          this.cookieUi.qr.error = "";
+          this.cookieUi.qr.status = "";
+          this.cookieUi.qr.image = "";
+          axios.post('/api/cookie/qrcode/start', {}, { timeout: 30000 })
+            .then(response => {
+              if (!response.data.success) {
+                this.cookieUi.qr.error = response.data.message || '生成二维码失败';
+                return;
+              }
+              const data = response.data.data || {};
+              this.cookieUi.qr.token = data.token || "";
+              this.cookieUi.qr.req_id = data.req_id || "";
+              this.cookieUi.qr.image = data.qr_image_base64 || "";
+              this.cookieUi.qr.status = "waiting";
+              if (!this.cookieUi.qr.image) {
+                this.cookieUi.qr.error = '服务端未生成二维码图（缺 qrcode 依赖），请重建魔改镜像或改用粘贴 Cookie';
+              }
+              this.cookieUi.qr.timer = setInterval(() => this.pollCookieQr(), 2000);
+            })
+            .catch(error => {
+              const msg = (error.response && error.response.data && error.response.data.message)
+                || (error.response && ('HTTP ' + error.response.status))
+                || error.message
+                || '生成二维码失败';
+              this.cookieUi.qr.error = msg + '（可改用粘贴 Cookie；并确认已用魔改镜像）';
+            })
+            .finally(() => {
+              this.cookieUi.qr.loading = false;
+            });
+        },
+        pollCookieQr() {
+          if (!this.cookieUi.qr.token) return;
+          axios.post('/api/cookie/qrcode/poll', {
+            token: this.cookieUi.qr.token,
+            req_id: this.cookieUi.qr.req_id,
+          }).then(response => {
+            if (!response.data.success) return;
+            const data = response.data.data || {};
+            this.cookieUi.qr.status = data.status || '';
+            if (data.status === 'ok' && data.cookie) {
+              this.stopCookieQrPoll();
+              const idx = this.cookieUi.qr.targetIndex || 0;
+              this.$set(this.formData.cookie, idx, data.cookie);
+              this.showToast('Cookie 已自动填入，请保存配置', 'success');
+              this.validateCookieAt(idx);
+              $('#cookieQrModal').modal('hide');
+            } else if (data.status === 'expired' || data.status === 'error') {
+              this.stopCookieQrPoll();
+              this.cookieUi.qr.error = data.message || '二维码已过期，请刷新';
+            }
+          }).catch(() => { /* 轮询失败忽略，下轮重试 */ });
+        },
+        stopCookieQrPoll() {
+          if (this.cookieUi.qr.timer) {
+            clearInterval(this.cookieUi.qr.timer);
+            this.cookieUi.qr.timer = null;
+          }
+        },
+        pasteCookieFromClipboard() {
+          const apply = (text) => {
+            if (!text) {
+              this.showToast('剪贴板为空', 'warning');
+              return;
+            }
+            axios.post('/api/cookie/validate', { cookie: text }).then(response => {
+              const data = (response.data && response.data.data) || {};
+              const cookie = data.cookie || text.trim();
+              if (!this.formData.cookie.length) this.formData.cookie.push("");
+              // 填到第一个空行，否则追加
+              let idx = this.formData.cookie.findIndex(c => !c);
+              if (idx < 0) {
+                this.formData.cookie.push(cookie);
+                idx = this.formData.cookie.length - 1;
+              } else {
+                this.$set(this.formData.cookie, idx, cookie);
+              }
+              if (response.data.success) {
+                this.$set(this.cookieUi.info, idx, data.nickname ? `已识别：${data.nickname}` : 'Cookie 有效');
+                this.showToast('已粘贴并校验通过', 'success');
+              } else {
+                this.showToast(response.data.message || '已粘贴，但校验未通过', 'warning');
+              }
+            }).catch(err => this.showToast(err.message || '粘贴失败', 'danger'));
+          };
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            navigator.clipboard.readText().then(apply).catch(() => {
+              const text = prompt('无法读取剪贴板，请手动粘贴 Cookie：');
+              apply(text);
+            });
+          } else {
+            const text = prompt('请粘贴 Cookie：');
+            apply(text);
+          }
+        },
+        validateCookieAt(index) {
+          const cookie = (this.formData.cookie[index] || '').trim();
+          if (!cookie) {
+            this.showToast('请先填写 Cookie', 'warning');
+            return;
+          }
+          this.cookieUi.validating = index;
+          axios.post('/api/cookie/validate', { cookie })
+            .then(response => {
+              const data = (response.data && response.data.data) || {};
+              if (data.cookie && data.cookie !== cookie) {
+                this.$set(this.formData.cookie, index, data.cookie);
+              }
+              if (response.data.success) {
+                this.$set(this.cookieUi.info, index, data.nickname ? `有效：${data.nickname}` : 'Cookie 有效');
+                this.showToast(response.data.message || 'Cookie 有效', 'success');
+              } else {
+                this.$set(this.cookieUi.info, index, '');
+                this.showToast(response.data.message || 'Cookie 无效', 'warning');
+              }
+            })
+            .catch(error => this.showToast(error.message || '校验失败', 'danger'))
+            .finally(() => { this.cookieUi.validating = -1; });
+        },
+        testPush() {
+          this.runScriptNow(1, true);
+        },
+        addPush() {
+          key = prompt("增加的键名", "");
+          if (key != "" && key != null)
+            this.$set(this.formData.push_config, key, "");
+        },
+        removePush(key) {
+          if (confirm("确认删除吗？"))
+            this.$delete(this.formData.push_config, key);
+        },
+        isNotifyToggleOn(key) {
+          const v = (this.formData.push_config || {})[key];
+          if (v === undefined || v === null) return true;
+          return String(v).toLowerCase() !== 'false' && v !== false && v !== 0 && v !== '0';
+        },
+        setNotifyToggle(key, checked) {
+          if (!this.formData.push_config) this.$set(this.formData, 'push_config', {});
+          this.$set(this.formData.push_config, key, !!checked);
+        },
+        addTask() {
+          newTask = { ...this.newTask }
+          newTask.taskname = this.taskNameFilter;
+          if (this.formData.tasklist.length > 0) {
+            lastTask = this.formData.tasklist[this.formData.tasklist.length - 1];
+            if (this.taskDirSelected) {
+              newTask.savepath = this.taskDirSelected + '/TASKNAME';
+            } else {
+              if (newTask.taskname) {
+                newTask.savepath = lastTask.savepath.replace(lastTask.taskname, newTask.taskname);
+              } else {
+                newTask.savepath = lastTask.taskname ? lastTask.savepath.replace(lastTask.taskname, 'TASKNAME') : lastTask.savepath;
+              }
+            }
+          }
+          this.formData.tasklist.push(newTask);
+          // 滚到最下
+          setTimeout(() => {
+            $('#collapse_' + (this.formData.tasklist.length - 1)).collapse('show').on('shown.bs.collapse', () => {
+              this.scrollToX();
+            });
+          }, 1);
+        },
+        focusTaskname(index, task) {
+          this.smart_param.index = index
+          this.smart_param.origin_savepath = task.savepath
+          regex = new RegExp(`/${task.taskname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(/|$)`)
+          if (task.savepath.includes('TASKNAME')) {
+            this.smart_param.savepath = task.savepath;
+          } else if (task.savepath.match(regex)) {
+            this.smart_param.savepath = task.savepath.replace(task.taskname, 'TASKNAME');
+          } else {
+            this.smart_param.savepath = undefined;
+          }
+        },
+        changeTaskname(index, task) {
+          if (this.smart_param.searchTimer) {
+            clearTimeout(this.smart_param.searchTimer);
+          }
+          this.smart_param.searchTimer = setTimeout(() => {
+            this.searchSuggestions(index, task.taskname, 0);
+          }, 1000);
+          if (this.smart_param.savepath)
+            task.savepath = this.smart_param.savepath.replace('TASKNAME', task.taskname);
+        },
+        removeTask(index) {
+          if (confirm("确认删除任务 [#" + (index + 1) + ": " + this.formData.tasklist[index].taskname + "] 吗？"))
+            this.formData.tasklist.splice(index, 1);
+        },
+        changeShareurl(task) {
+          if (!task.shareurl)
+            return;
+          this.$set(task, "shareurl_ban", undefined);
+          // 从URL中提取任务名
+          try {
+            const matches = decodeURIComponent(task.shareurl).match(/\/(\w{32})-([^\/]+)$/);
+            if (matches) {
+              task.taskname = task.taskname == "" ? matches[2] : task.taskname;
+              task.savepath = task.savepath.replace(/TASKNAME/g, matches[2]);
+            }
+          } catch (e) {
+            console.error("Error decodeURIComponent:", e);
+          }
+          // 从分享中提取任务名
+          axios.post('/get_share_detail', {
+            shareurl: task.shareurl
+          }).then(response => {
+            share_detail = response.data.data
+            if (!response.data.success) {
+              if (share_detail.error.includes("提取码")) {
+                const passcode = prompt("检查失败[" + share_detail.error + "]，请输入提取码：");
+                if (passcode != null) {
+                  task.shareurl = task.shareurl.replace(/pan.quark.cn\/s\/(\w+)(\?pwd=\w*)*/, `pan.quark.cn/s/$1?pwd=${passcode}`);
+                  this.changeShareurl(task);
+                  return;
+                }
+              }
+              this.$set(task, "shareurl_ban", share_detail.error);
+            } else {
+              task.taskname = task.taskname == "" ? share_detail.share.title : task.taskname;
+              task.savepath = task.savepath.replace(/TASKNAME/g, share_detail.share.title);
+              this.$set(task, "shareurl_ban", undefined);
+            }
+          }).catch(error => {
+            console.error('Error get_share_detail:', error);
+          });
+        },
+        clearData(target) {
+          this[target] = "";
+        },
+        async runScriptNow(task_index = null, test = false) {
+          body = {};
+          if (test) {
+            body = {
+              "quark_test": true,
+              "cookie": this.formData.cookie,
+              "push_config": this.formData.push_config
+            };
+          } else if (task_index != null) {
+            task = { ...this.formData.tasklist[task_index] };
+            delete task.runweek;
+            delete task.enddate;
+            body = {
+              "tasklist": [task]
+            };
+          } else if (this.configModified) {
+            if (!confirm('配置已修改但未保存，是否继续运行？')) {
+              return;
+            }
+          }
+          $('#logModal').modal('toggle');
+          this.modalLoading = true;
+          this.run_log = '';
+          try {
+            // 1. 发送 POST 请求
+            const response = await fetch(`/run_script_now`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify(body)
+            });
+            if (!response.ok) {
+              throw new Error(`HTTP error! Status: ${response.status}`);
+            }
+            // 2. 处理 SSE 流
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let partialData = '';
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) {
+                break;
+              }
+              partialData += decoder.decode(value);
+              const lines = partialData.split('\n').filter(line => line.trim() !== '');
+              for (const line of lines) {
+                if (line.startsWith('data:')) {
+                  const eventData = line.substring(5).trim();
+                  if (eventData === '[DONE]') {
+                    this.modalLoading = false;
+                    if (task_index == null) {
+                      this.fetchData();
+                    }
+                    break;
+                  }
+                  this.run_log += eventData + '\n';
+                  // 在更新 run_log 后将滚动条滚动到底部
+                  this.$nextTick(() => {
+                    const modalBody = document.querySelector('.modal-body');
+                    modalBody.scrollTop = modalBody.scrollHeight;
+                  });
+                } else {
+                  console.warn('Unexpected line:', line);
+                }
+              }
+              partialData = '';
+            }
+          } catch (error) {
+            this.modalLoading = false;
+            console.error('Error:', error);
+          }
+        },
+        pluginTitle(name) {
+          return (this.pluginTitles && this.pluginTitles[name]) || name;
+        },
+        pluginFieldMetaOf(pluginName, key) {
+          const m = (this.pluginFieldMeta && this.pluginFieldMeta[pluginName]) || {};
+          return m[key] || {};
+        },
+        pluginFieldLabel(pluginName, key) {
+          return this.pluginFieldMetaOf(pluginName, key).label || key;
+        },
+        pluginFieldHint(pluginName, key) {
+          return this.pluginFieldMetaOf(pluginName, key).hint || '';
+        },
+        pluginFieldPlaceholder(pluginName, key) {
+          return this.pluginFieldMetaOf(pluginName, key).placeholder || '';
+        },
+        getParentDirectory(path) {
+          parentDir = path.substring(0, path.lastIndexOf('/'))
+          if (parentDir == "")
+            parentDir = "/"
+          return parentDir;
+        },
+        scrollToX(top = undefined) {
+          if (top == undefined)
+            top = document.documentElement.scrollHeight
+          window.scrollTo({
+            top: top,
+            behavior: "smooth"
+          });
+        },
+        getAvailablePlugins(plugins) {
+          availablePlugins = {};
+          const alias = {
+            '-alist': '-openlist',
+            '-alist_strm': '-openlist_strm',
+            '-alist_strm_gen': '-openlist_strm_gen',
+            '-alist_sync': '-openlist_sync',
+          };
+          const pluginsFlagsArray = this.plugin_flags.split(',').map(f => {
+            const t = (f || '').trim();
+            return alias[t] || t;
+          });
+          for (const pluginName in plugins) {
+            if (!pluginsFlagsArray.includes(`-${pluginName}`)) {
+              availablePlugins[pluginName] = plugins[pluginName];
+            }
+          }
+          return availablePlugins;
+        },
+        toggleAllWeekdays(task) {
+          if (task.runweek.length === 7) {
+            task.runweek = [];
+          } else {
+            task.runweek = [1, 2, 3, 4, 5, 6, 7];
+          }
+        },
+        searchSuggestions(index, taskname, deep = 1) {
+          taskname = taskname.replace(/\((19|20)\d{2}\)/g, '').trim();
+          if (taskname.length < 2) {
+            console.log(`任务名[${taskname}]过短${taskname.length} 不进行搜索`);
+            return;
+          }
+          this.smart_param.isSearching = true;
+          this.smart_param.taskSuggestions = {};
+          this.smart_param.index = index;
+          try {
+            axios.get('/task_suggestions', {
+              params: {
+                q: taskname,
+                d: deep
+              }
+            }).then(response => {
+              this.smart_param.taskSuggestions = response.data;
+              this.smart_param.showSuggestions = true;
+              this.smart_param.isSearching = false;
+              const data = response.data.data;
+              if (data && data.length > 0) {
+                this.verifyShareLinks(data);
+              }
+            }).catch(error => {
+              console.error('Error fetching suggestions:', error);
+            }).finally(() => {
+              this.smart_param.isSearching = false;
+            });
+          } catch (e) {
+            this.smart_param.taskSuggestions = {
+              error: "网络异常"
+            };
+          }
+        },
+        verifyShareLinks(data, concurrency = 10) {
+          this.smart_param.isVerifying = true;
+          let idx = 0;
+          const next = () => {
+            // 当发起下一次搜索时放弃本批验证
+            if (this.smart_param.isSearching || idx >= data.length) {
+              this.smart_param.isVerifying = false;
+              return;
+            }
+            const item = data[idx++];
+            // 只验证未知链接
+            if (item.verify !== undefined) { next(); return; }
+            axios.post('/get_share_detail', { shareurl: item.shareurl })
+              .then(res => {
+                if (this.smart_param.isSearching) return;
+                this.$set(item, 'verify', res.data.success);
+              }).catch(() => {
+                if (this.smart_param.isSearching) return;
+                this.$set(item, 'verify', false);
+              }).finally(() => {
+                if (this.smart_param.isSearching) {
+                  this.smart_param.isVerifying = false;
+                  return;
+                }
+                next();
+              });
+          };
+          const running = Math.min(concurrency, data.length);
+          for (let i = 0; i < running; i++) next();
+        },
+        selectSuggestion(index, suggestion) {
+          this.smart_param.showSuggestions = false;
+          this.fileSelect.selectDir = true;
+          this.fileSelect.switchShare = true;
+          this.fileSelect.previewRegex = false;
+          this.fileSelect.share = suggestion;
+          this.showShareSelect(index, suggestion.shareurl);
+        },
+        addMagicRegex() {
+          const newKey = `$MAGIC_${Object.keys(this.formData.magic_regex).length + 1}`;
+          this.$set(this.formData.magic_regex, newKey, { pattern: '', replace: '' });
+        },
+        updateMagicRegexKey(oldKey, newKey) {
+          if (oldKey !== newKey) {
+            if (this.formData.magic_regex[newKey]) {
+              this.showToast(`魔法名 [${newKey}] 已存在，请使用其他名称`, 'warning');
+              return;
+            }
+            this.$set(this.formData.magic_regex, newKey, this.formData.magic_regex[oldKey]);
+            this.$delete(this.formData.magic_regex, oldKey);
+          }
+        },
+        removeMagicRegex(key) {
+          if (confirm(`确认删除魔法匹配规则 [${key}] 吗？`)) {
+            this.$delete(this.formData.magic_regex, key);
+          }
+        },
+        deleteFile(fid, fname, isDir) {
+          if (fid != "" && confirm(`确认删除${isDir ? '目录' : '文件'} [${fname}] 吗？`))
+            axios.post('/delete_file', {
+              fid: fid
+            }).then(response => {
+              if (response.data.code == 0) {
+                this.fileSelect.fileList = this.fileSelect.fileList.filter(item => item.fid != fid);
+              } else {
+                this.showToast('删除失败：' + response.data.message, 'error');
+              }
+            }).catch(error => {
+              console.error('Error /delete_file:', error);
+            });
+        },
+        getSavepathDetail(params = 0) {
+          if (params.includes('/')) {
+            params = { path: params }
+          } else {
+            params = { fid: params }
+          }
+          this.modalLoading = true;
+          axios.get('/get_savepath_detail', {
+            params: params
+          }).then(response => {
+            this.fileSelect.fileList = response.data.data.list;
+            this.sortFileList(this.fileSelect.sortBy, this.fileSelect.sortOrder);
+            if (response.data.data.paths?.length > 0) {
+              this.fileSelect.paths = response.data.data.paths
+            }
+            this.modalLoading = false;
+          }).catch(error => {
+            console.error('Error /get_savepath_detail:', error);
+            this.fileSelect.error = "获取文件夹列表失败";
+            this.modalLoading = false;
+          });
+        },
+        showSavepathSelect(index) {
+          this.fileSelect.selectShare = false;
+          this.fileSelect.selectDir = true;
+          this.fileSelect.switchShare = false;
+          this.fileSelect.previewRegex = false;
+          this.fileSelect.error = undefined;
+          this.fileSelect.fileList = [];
+          this.fileSelect.paths = [];
+          this.fileSelect.index = index;
+          $('#fileSelectModal').modal('toggle');
+          this.formData.tasklist[index].savepath = this.formData.tasklist[index].savepath.replace(/\/+/g, "/");
+          this.getSavepathDetail(this.formData.tasklist[index].savepath);
+        },
+        getShareDetail() {
+          this.modalLoading = true;
+          axios.post('/get_share_detail', {
+            shareurl: this.fileSelect.shareurl,
+            stoken: this.fileSelect.stoken,
+            task: this.formData.tasklist[this.fileSelect.index],
+            magic_regex: this.formData.magic_regex,
+          }).then(response => {
+            if (response.data.success) {
+              this.fileSelect.fileList = response.data.data.list;
+              this.sortFileList(this.fileSelect.sortBy, this.fileSelect.sortOrder);
+              this.fileSelect.paths = response.data.data.paths;
+              this.fileSelect.stoken = response.data.data.stoken;
+            } else {
+              this.fileSelect.error = response.data.data.error
+            }
+            this.modalLoading = false;
+          }).catch(error => {
+            console.error('Error getting folders:', error);
+            this.fileSelect.error = "获取文件夹列表失败";
+            this.modalLoading = false;
+          });
+        },
+        showShareSelect(index, shareurl = null) {
+          this.fileSelect.selectShare = true;
+          this.fileSelect.fileList = [];
+          this.fileSelect.paths = [];
+          this.fileSelect.error = undefined;
+          // 如果分享链接发生变化，则重置 stoken
+          const newShareurl = shareurl || this.formData.tasklist[index].shareurl
+          if (this.getShareurl(this.fileSelect.shareurl) != this.getShareurl(newShareurl)) {
+            this.fileSelect.stoken = "";
+          }
+          this.fileSelect.shareurl = newShareurl;
+          this.fileSelect.index = index;
+          $('#fileSelectModal').modal('toggle');
+          this.getShareDetail();
+        },
+        switchShare(index) {
+          const data = this.smart_param.taskSuggestions.data;
+          let currentIndex = data.indexOf(this.fileSelect.share);
+          let nextIndex = currentIndex + index;
+          // 跳过已验证失败的分享链接
+          while (nextIndex >= 0 && nextIndex < data.length) {
+            if (data[nextIndex].verify !== false) break;
+            nextIndex += index;
+          }
+          if (nextIndex < 0) {
+            this.showToast("没有上一个啦", "info");
+          } else if (nextIndex >= data.length) {
+            this.showToast("没有下一个啦", "info");
+          } else {
+            this.fileSelect.error = "";
+            this.fileSelect.stoken = "";
+            this.fileSelect.share = data[nextIndex];
+            this.fileSelect.shareurl = data[nextIndex].shareurl;
+            this.fileSelect.paths = [];
+            this.fileSelect.fileList = [];
+            this.getShareDetail();
+          }
+        },
+        navigateTo(fid, name) {
+          dir = { fid: fid, name: name }
+          if (this.fileSelect.selectShare) {
+            this.fileSelect.shareurl = this.getShareurl(this.fileSelect.shareurl, dir);
+            this.getShareDetail();
+          } else {
+            if (fid == "0") {
+              this.fileSelect.paths = []
+            } else {
+              index = this.fileSelect.paths.findIndex(item => item.fid === fid);
+              if (index !== -1) {
+                this.fileSelect.paths = this.fileSelect.paths.slice(0, index + 1)
+              } else {
+                this.fileSelect.paths.push({ fid: fid, name: name })
+              }
+            }
+            this.getSavepathDetail(fid);
+          }
+        },
+        selectCurrentFolder(addTaskname = false) {
+          if (this.fileSelect.selectShare) {
+            this.formData.tasklist[this.fileSelect.index].shareurl_ban = undefined;
+            this.formData.tasklist[this.fileSelect.index].shareurl = this.fileSelect.shareurl;
+          } else {
+            this.formData.tasklist[this.fileSelect.index].savepath = "/" + this.fileSelect.paths.map(item => item.name).join("/");
+            if (addTaskname) {
+              this.formData.tasklist[this.fileSelect.index].savepath += "/" + this.formData.tasklist[this.fileSelect.index].taskname
+            }
+          }
+          $('#fileSelectModal').modal('hide')
+        },
+        selectStartFid(fid) {
+          Vue.set(this.formData.tasklist[this.fileSelect.index], 'startfid', fid);
+          $('#fileSelectModal').modal('hide')
+        },
+        getShareurl(shareurl, dir = {}) {
+          if (dir == {} || dir.fid == 0) {
+            shareurl = shareurl.match(`.*s/[a-z0-9]+(\\?pwd=[^#]+)?`)[0]
+          } else if (shareurl.includes(dir.fid)) {
+            shareurl = shareurl.match(`.*/${dir.fid}[^/]*`)[0]
+          } else if (shareurl.includes('#/list/share')) {
+            shareurl = `${shareurl.split('#')[0]}#/list/share/${dir.fid}`
+          } else {
+            shareurl = `${shareurl.split('#')[0]}#/list/share/${dir.fid}`
+          }
+          return shareurl;
+        },
+        sortFileList(column, order) {
+          if (this.fileSelect.sortBy === column && !order) {
+            this.fileSelect.sortOrder = this.fileSelect.sortOrder === "asc" ? "desc" : "asc";
+          } else {
+            this.fileSelect.sortBy = column;
+            this.fileSelect.sortOrder = order || "asc";
+          }
+
+          this.fileSelect.fileList.sort((a, b) => {
+            let valA = a[this.fileSelect.sortBy];
+            let valB = b[this.fileSelect.sortBy];
+
+            if (typeof valA === "string") valA = valA.toLowerCase();
+            if (typeof valB === "string") valB = valB.toLowerCase();
+
+            if (valA < valB) return this.fileSelect.sortOrder === "asc" ? -1 : 1;
+            if (valA > valB) return this.fileSelect.sortOrder === "asc" ? 1 : -1;
+            return 0;
+          });
+        },
+        inputRawMagicRegex(task) {
+          const item = this.formData.magic_regex[task.pattern];
+          if (item) {
+            task.pattern = item.pattern;
+            task.replace = item.replace;
+          }
+        },
+        applySaveRulePreset(task, preset) {
+          if (!task || !preset) return;
+          task.pattern = preset.pattern;
+          task.replace = preset.replace;
+          this.showToast('已应用：' + preset.label, 'success');
+        },
+        isSaveRulePresetActive(task, preset) {
+          if (!task || !preset) return false;
+          return (task.pattern || '') === (preset.pattern || '')
+            && (task.replace || '') === (preset.replace || '');
+        },
+        saveRuleHint(task) {
+          const p = this.saveRulePresets.find(x => this.isSaveRulePresetActive(task, x));
+          if (p) return p.hint;
+          if (!task.pattern) return '当前：全部文件、不改名（可点上方预设快速设置）';
+          if (String(task.pattern).startsWith('$')) {
+            const mag = (this.formData.magic_regex || {})[task.pattern];
+            return mag ? ('魔法匹配 ' + task.pattern + '：点「预览效果」可对照分享文件名') : ('魔法匹配 ' + task.pattern);
+          }
+          return '自定义正则：只转存文件名匹配「筛选」的文件；「改名」可留空';
+        },
+        saveRuleExample(task) {
+          const p = this.saveRulePresets.find(x => this.isSaveRulePresetActive(task, x));
+          return (p && p.example) || '';
+        },
+        copyText(text, callback = () => { }) {
+          if (!text) {
+            console.error('No text to copy');
+            return;
+          }
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text);
+          } else {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.top = '0';
+            textarea.style.left = '0';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            textarea.setSelectionRange(0, 99999);
+            document.execCommand("copy");
+            document.body.removeChild(textarea);
+          }
+          callback()
+        },
+        copyTaskToClipboard(index) {
+          const task = { ...this.formData.tasklist[index] };
+          delete task.addition;
+          const _this = this;
+          this.copyText(JSON.stringify(task), function () {
+            _this.showToast("任务参数已复制到剪贴板", "success");
+          });
+        },
+        async addTaskForClipboard() {
+          text = null
+          try {
+            text = await navigator.clipboard.readText();
+          } catch (error) {
+            text = prompt("当前环境不支持自动读取粘贴板，请手动粘贴任务参数", "");
+          }
+          if (text) {
+            try {
+              let task = JSON.parse(text);
+              task = { ...this.newTask, ...task };
+              this.formData.tasklist.push(task);
+              this.showToast("剪贴板参数已成功导入任务", "success");
+              // 滚到最下
+              setTimeout(() => {
+                $('#collapse_' + (this.formData.tasklist.length - 1)).collapse('show').on('shown.bs.collapse', () => {
+                  this.scrollToX();
+                });
+              }, 1);
+            } catch (error) {
+              this.showToast("解析剪贴板内容失败", "error");
+            }
+          }
+        },
+        showToast(message, type = 'info', duration = 3000) {
+          const id = Date.now();
+          this.toasts.push({ id, message, type });
+          setTimeout(() => {
+            this.removeToast(id);
+          }, duration);
+        },
+        removeToast(id) {
+          this.toasts = this.toasts.filter(t => t.id !== id);
+        },
+        getToastIcon(type) {
+          switch (type) {
+            case 'success': return 'bi-check-circle-fill text-success';
+            case 'error': return 'bi-exclamation-circle-fill text-danger';
+            case 'warning': return 'bi-exclamation-triangle-fill text-warning';
+            default: return 'bi-info-circle-fill text-info';
+          }
+        },
+      }
+    });
+  </script>
+</body>
+
+</html>
